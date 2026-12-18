@@ -1,0 +1,29 @@
+name: Import verified IRS sources
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-irs.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify archive and publish the source tree
+        run: |
+          set -eu
+          echo '93c5a0f8e87de6182768c90d32c139b823215f4711ac5810f67134f0f9e89309  IRS-Intelligent-Reporting-System.zip' | sha256sum --check
+          unzip -oq IRS-Intelligent-Reporting-System.zip
+          git rm IRS-Intelligent-Reporting-System.zip
+          git add -f .env.example .gitignore README.md app chatbot_backend frontend requirements.txt seed_demo.py test_demo.py
+          git ls-files -- ':!.github' | wc -l
+          export GIT_INDEX_FILE="$RUNNER_TEMP/irs.index"
+          git read-tree --empty
+          git add -f .env.example .gitignore README.md app chatbot_backend frontend requirements.txt seed_demo.py test_demo.py
+          test "$(git write-tree)" = '5d9996fe66c2ac9af21cbdb95d280554d0befc74'
+          unset GIT_INDEX_FILE
+          git config user.name 'Hassaan Ahmad'
+          git config user.email '297429504+Kaz-Codes@users.noreply.github.com'
+          git commit -m 'Add reporting APIs, React client, AI assistant and synthetic demo data'
+          git push origin HEAD:main
