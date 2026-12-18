@@ -1,0 +1,74 @@
+from app.auth.authenticate_user import authenticate
+from app.database import SessionLocal
+from app.masters.helpers import check_unique, parse_payload, set_hs_codes, used_counts
+from app.auth.authorize_user import authorize
+from app.accounts.permissions import CAN_ADD_MASTER
+from app.masters.registry import get_master_config
+from app.masters.routes.router import router
+from app.masters.serializers import serialize
+from fastapi import Request, HTTPException
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+@router.post("/{master}/inline")
+async def inline_create(master : str, payload : dict, request: Request):
+    db = SessionLocal()
+
+    try:
+        request_user_data = authenticate(request)
+        authorize(request_user_data, CAN_ADD_MASTER, db)
+
+        config = get_master_config(master)
+
+        if not config["inline"]:
+            raise HTTPException(
+                status_code=403,
+                detail="This master cannot be created during data entry"
+            )
+
+        model = config["model"]
+        data = parse_payload(config["create_schema"], payload)
+
+        check_unique(model, "name", data.name, db)
+
+        if config["has_hs"]:
+            check_unique(model, "item_code", data.item_code, db)
+
+        fields = data.model_dump(exclude={"hs_codes"})
+
+        record = model(**fields)
+        record.is_verified = False
+
+        db.add(record)
+        db.flush()
+
+        if config["has_hs"]:
+            set_hs_codes(record, data.hs_codes, db)
+
+        db.commit()
+        db.refresh(record)
+
+        counts = used_counts(master, [record.id], db)
+
+        return {
+            "status": 201,
+            "message": "Record created, pending review",
+            "data": serialize(master, record, counts.get(record.id, 0))
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        logger.exception("Unhandled error in app.masters.routes.inline_create")
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error"
+        )
+
+    finally:
+        db.close()

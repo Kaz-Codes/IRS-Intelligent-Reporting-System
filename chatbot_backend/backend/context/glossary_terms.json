@@ -1,0 +1,583 @@
+[
+  {
+    "term": "item position",
+    "aliases": [
+      "how are we doing on <item>",
+      "days of cover",
+      "how long will stock last",
+      "should we buy more"
+    ],
+    "definition": "The standing question about one material: what we hold, how fast it goes, how long it lasts, who is waiting and what is coming. 'The status of <material>' means this, not a list of its shipments (a business ruling).",
+    "mapping": "v_item_demand_picture, whole row, by item_code or item_name ~* '[[:<:]]<word>s?[[:>:]]'. Stocked items only. issued_qty_3m is the ninety days ending at the latest issuance (data_through), issued_qty_12m the year ending there, every status. days_of_cover: available quantity over the average daily issue in those ninety days at the branches holding the item; NULL means nothing available or nothing issued, not unlimited cover.",
+    "rule": "Never rebuild these figures from the raw tables; the view is the definition.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "item rank (ABC)",
+    "aliases": [
+      "A items",
+      "rank A item",
+      "critical items"
+    ],
+    "definition": "stock.rank is the ABC class: every stocked item is A, B or C by rarity (how few items carry the class, not how seldom they are used); A and B are the vital few, C the long tail. Business: Rank A = critical, e.g. resin, hardener and carbon powder - imported, short shelf life.",
+    "mapping": "stock.rank, set by the loaders, never recomputed. It is per item PER BRANCH, so 'how many A items' is COUNT(DISTINCT item_code) with rank 'A' at any branch, and the answer says so.",
+    "rule": "Use rank to prioritise (lead with A items); never filter to a rank the user did not ask for.",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "stock",
+    "aliases": [
+      "inventory on hand",
+      "how much do we have"
+    ],
+    "definition": "Quantity physically held now, per item per branch. available_qty is stock_qty minus hold_qty (reserved). Stock is a snapshot with no date and cannot be trended.",
+    "mapping": "A named material: v_item_demand_picture (whole row). Counting or ranking across items: v_item_stock_position (one row per item, branches summed). A per-branch breakdown: the stock table.",
+    "rule": "'Items in stock' has three readings - has a stock record, available_qty > 0, out of stock - so count the one asked for and say which.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "out of stock",
+    "aliases": [
+      "stocked out",
+      "nothing available",
+      "run out"
+    ],
+    "definition": "Judged per branch, always: an item is out of stock at each branch where nothing of it is available. An item out at two branches is out of stock twice, and 'how many items are out of stock' counts these item-branch rows. An item with no stock row at a branch is not stocked there, which is not out of stock.",
+    "mapping": "v_out_of_stock_by_branch, one row per item per branch with nothing available (the definition); count its rows. Branch: join v_branch_aliases on alias = branch and use branch_code.",
+    "rule": "Say that the count is of item-branch rows; never hand-write available_qty <= 0 against the stock table.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "inventory value",
+    "aliases": [
+      "stock value",
+      "value of inventory",
+      "what is our stock worth"
+    ],
+    "definition": "The money tied up in all stock the company holds, including stock reserved against a job: held stock is committed, not gone.",
+    "mapping": "SUM(stock_amount) FROM v_item_stock_position. available_amount is the unreserved part only; the difference is the value on hold. Values come from the stock export; never multiply a quantity by a rate found elsewhere.",
+    "rule": "Use available_amount only when the user asks what is usable or unreserved, and name the measure.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "top supplier",
+    "aliases": [
+      "biggest supplier",
+      "supplier spend"
+    ],
+    "definition": "How much money went to a supplier, not how many units. 'Top', 'biggest' and 'largest' about a supplier mean by value unless the user says quantity, tonnage or units.",
+    "mapping": "Local purchases: SUM(purchases_data.amount) by purchases_data.supplier; amount is the PKR value of the line. Never rank by SUM(qty) for a value question. Exclude rows whose supplier is 'Import (HQ1)': it is the import purchase channel, not a supplier. Imports: see 'supplier'.",
+    "rule": "A group company in the ranking is an inter-company transfer: say so, and exclude it only when the user asks for external suppliers.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "dead stock",
+    "aliases": [
+      "non-moving stock",
+      "idle stock",
+      "stuck inventory"
+    ],
+    "definition": "Stock at a branch that has not moved in a year and had a year in which it could have, judged per branch: available quantity above zero there, nothing issued there in the year ending at the latest issuance in the data, and nothing bought for that branch in that year (a recent purchase is new, not dead).",
+    "mapping": "v_dead_stock, one row per item per branch, is the definition; rank by idle_value, the available stock value. ever_issued = false means never issued at that branch (say so separately). NULL days_since_purchase means no purchase record for that branch, not new.",
+    "rule": "Dead stock calls for write-off, transfer or use-up, never for buying more.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "consumption",
+    "aliases": [
+      "issuance",
+      "burn rate",
+      "issued"
+    ],
+    "definition": "Material issued out of the store to a department or job; the demand signal used for forecasting.",
+    "mapping": "v_item_consumption_monthly (one row per item per month). Use the raw issuance table only for columns the view lacks: department, job number, who issued.",
+    "rule": "Every issuance status (Issue, Hold, HoldIssuence) is issued and is consumption; filter a status only when the user names that status.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "issuance document",
+    "aliases": [
+      "issuance code"
+    ],
+    "definition": "issuance_code is the issuance document number; one document issues many items.",
+    "mapping": "issuance.issuance_code. COUNT(*) counts issue lines; documents are COUNT(DISTINCT issuance_code).",
+    "rule": "Never join on issuance_code expecting one row back.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "reorder level",
+    "aliases": [],
+    "definition": "The stock level at which replenishment should be raised: average daily consumption x (lead time days + safety days).",
+    "mapping": "Not stored; always calculated. Consumption from issuance; lead time observed from purchases_data (see 'procurement lead time').",
+    "rule": "Safety days have no source in IRS; say so rather than assume a number.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "procurement lead time",
+    "aliases": [
+      "lead time"
+    ],
+    "definition": "How long a purchase actually takes, from the date it was needed to the date it landed. Observed, not planned.",
+    "mapping": "purchases_data.purchase - purchases_data.required_d per item, both not NULL and purchase >= required_d (an earlier arrival is an entry error). See the schema's patterns block. Leave out rows whose supplier is 'Import (HQ1)', the import purchase channel.",
+    "rule": "Use the median, never the average: one stalled order must not set the figure.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "pending requisition",
+    "aliases": [
+      "open requisition"
+    ],
+    "definition": "Demand raised by a department that has not been fully supplied yet.",
+    "mapping": "store_requisition.pending_quantity > 0 AND status IS DISTINCT FROM 'StoreRejected': a rejected line is never pending. The store or engineering type is read from the reference number's prefix.",
+    "rule": "Decide pending by pending_quantity and the StoreRejected exclusion only, never by any other status; there is no status called 'Pending'.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "store requisition status",
+    "aliases": [
+      "requisition status"
+    ],
+    "definition": "The workflow stage of a requisition. Whether a requisition is still pending is decided by the quantity still owed, never by its status, except that a StoreRejected line is never pending (see 'pending requisition').",
+    "mapping": "store_requisition.status; the live values are in the data profile.",
+    "rule": "Never invent a status value.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "branch",
+    "aliases": [
+      "site",
+      "unit",
+      "company"
+    ],
+    "definition": "One of the group's own companies or sites, as listed in the company profile. They are never suppliers or customers.",
+    "mapping": "stock, issuance and store_requisition hold the legal name; purchases_data.branch and branches.name a short code. Join any raw branch column to v_branch_aliases and group by branch_code; v_branches only for the display name. Imports: through the order group (see schema).",
+    "rule": "A question about purchases or issuance 'for' or 'at' one of these is about the branch column; never filter supplier or customer on them.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "import consignment",
+    "aliases": [
+      "import status",
+      "import shipment"
+    ],
+    "definition": "One inbound import shipment, and its stage in the pipeline from order to arrival at works.",
+    "mapping": "consignments.current_status, always with is_deleted = false. A period is decided by the consignment's ETA at works (consignments.eta_works), with all its lines. Mode of shipment, origin, currency, supplier and payment instrument are separate facts (see schema).",
+    "rule": "Filter current_status only when the user asks where things are; 'came by sea' is a mode-of-shipment question, not a status one.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "in transit",
+    "aliases": [
+      "on water",
+      "sailing",
+      "dispatched",
+      "shipments in transit"
+    ],
+    "definition": "Goods that have left and not yet arrived. Imports, exports and road movements use different tables and words; consider all three unless the user names one.",
+    "mapping": "Imports: consignments.current_status = 'In Transit'. Exports: logistics_consignments.current_status other than 'Under Production', 'Under Packing', 'At Port', 'At HUB' and 'Delivered' (At Port and At HUB count as arrived: a business ruling). Road: a trucking job with any vehicle whose tracking_status <> 'Delivered'.",
+    "rule": "A shipment is a consignment, not a line: count distinct consignment ids on each side and label which side each row came from.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "where item names live",
+    "aliases": [
+      "item master vs free text"
+    ],
+    "definition": "An item is identified by item_code against the item master, or only by a free-text description.",
+    "mapping": "item_code: stock, issuance, store_requisition, purchases_data, consignment_order_items. Free text only: trucking_consignments.item_details, consignment_order_items.description, logistics_jobs.component_detail and logistics_job_items.item_name.",
+    "rule": "For a whole-business item search, union the item-master search with the free-text columns.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "item type",
+    "aliases": [
+      "kind of item",
+      "variety",
+      "how many types of X"
+    ],
+    "definition": "A type is a distinct item NAME, not an item_code: one name carries many codes, one per specification.",
+    "mapping": "v_item_types (one row per distinct name), or COUNT(DISTINCT lower(trim(name))) on items. Never COUNT(DISTINCT item_code) or COUNT(*).",
+    "rule": "Count types from the item master only, unless the user explicitly asks to include shipped or exported items.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "material named by a word in its name",
+    "aliases": [
+      "scrap",
+      "resin",
+      "bar"
+    ],
+    "definition": "Most material questions name a kind of item (scrap, resin, sand). There is no table or flag for these: they are items whose name contains that word.",
+    "mapping": "items.name ~* '[[:<:]]<word>s?[[:>:]]' joined to the stores tables on item_code. Goods that shipped or moved may appear only in trucking_consignments.item_details, logistics_jobs.component_detail or logistics_job_items.item_name.",
+    "rule": "Use the whole-word pattern, never ILIKE '%word%', and say which rule picked the items.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "forged shaft material",
+    "aliases": [
+      "shaft material in the catalogue",
+      "forged bar stock"
+    ],
+    "definition": "The shaft material the item master carries: the four forged bar names the business confirmed, as distinct from what import documents list.",
+    "mapping": "v_import_shaft_material, with the four names already matched; COUNT(*) on it is the number of item codes. Do not write your own pattern: the names say Bar, not Shaft.",
+    "rule": "Use it only when the question says forged, shaft material, bar stock or the catalogue; a plain shaft question means items named shaft.",
+    "status": "retired",
+    "source": "existing"
+  },
+  {
+    "term": "shaft",
+    "aliases": [
+      "shafts",
+      "forged steel bar",
+      "forged round bar",
+      "imported shafts",
+      "forged shaft material"
+    ],
+    "definition": "Business: any forged steel bar or round bar, identified by its description (forged + bar); users call any forged steel bar a shaft. An item named shaft counts only if it is a forged bar. Bought mostly from China, never made in house; watched: grade, size, supplier, price per kg, currency, ETD, ETA.",
+    "mapping": "Import lines: v_import_shafts (shaft_type gives the type). Catalogue items: v_import_shaft_material, one row per item code; join item_code to stock or v_item_stock_position for stock.",
+    "rule": "Answer every shaft question from v_import_shafts and v_import_shaft_material; never filter on 'shaft' in the item name.",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "export order",
+    "aliases": [
+      "logistics consignment",
+      "logistics order",
+      "local order"
+    ],
+    "definition": "One outbound order. Export orders ship abroad; Local orders serve domestic sugar and cement customers. Its export order number, mo_no, is the MO number.",
+    "mapping": "The order: logistics_order_groups (order_type 'Export' / 'Local', department, mo_no, customer_name, incoterm). Each batch: logistics_consignments (batch_label, current_status), joined on order_group_id; read the order columns from logistics_order_groups, not logistics_consignments. Always is_deleted = false.",
+    "rule": "Count orders, not batches: one per order group (MO), COUNT(DISTINCT logistics_consignments.order_group_id) over the batches that match. Always also state how many batches those orders were shipped in (the count of the matching logistics_consignments rows), e.g. \"N orders, shipped in M batches\".",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "export paperwork status",
+    "aliases": [
+      "invoice",
+      "packing list",
+      "certificate of origin",
+      "bill of lading",
+      "GD"
+    ],
+    "definition": "Whether each export document is complete for customs, the customer and the bank.",
+    "mapping": "Per batch on logistics_consignments, each 'Done', 'In Progress' or 'Pending': doc_drafts_customer, doc_gen3, doc_gen4, doc_gen5, doc_fumigation_certificate, doc_certificate_of_origin, doc_dhl_courier, doc_insurance, doc_handed_over_to_reviewer. Invoice, packing list, bill of lading and GD status are not recorded in IRS.",
+    "rule": "Never substitute logistics_consignments.current_status, which is the shipment stage.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "RFD",
+    "aliases": [
+      "ready for delivery",
+      "ready for dispatch"
+    ],
+    "definition": "Business: ready for delivery. The existing entry read it as ready for dispatch: packing is complete and the cargo can move.",
+    "mapping": "Per batch: logistics_consignments.first_rfd_date (the date first committed) and actual_rfd_date; actual minus first is the RFD delay.",
+    "rule": "",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "packing",
+    "aliases": [
+      "packing delay"
+    ],
+    "definition": "Physical packing of an export order into packages.",
+    "mapping": "logistics_packages: packing_date, packing_ready_date, status, quoted_packing_cost, actual_packing_cost, gross_weight.",
+    "rule": "Packing costs are sparsely filled; say so rather than report a total as complete.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "container",
+    "aliases": [
+      "containers booked"
+    ],
+    "definition": "A shipping container booked for an export order. One row is one container.",
+    "mapping": "logistics_containers.container_type. container_no is empty by design: the source recorded a count per type, so each container is a row with a type and no number.",
+    "rule": "Count rows for 'how many containers'; only a question about a specific container number cannot be answered.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "trucking",
+    "aliases": [
+      "road movement",
+      "transporter"
+    ],
+    "definition": "Road movement of cargo by a transporter, inbound or outbound, with the vehicles used and the freight paid.",
+    "mapping": "trucking_consignments (the job) with trucking_vehicles lines, each with its own tracking_status; a job is closed only when every vehicle is 'Delivered'. Only reference_no text links trucking to logistics or imports.",
+    "rule": "'How many vehicles' counts vehicle rows; count DISTINCT vehicle_number only for different physical trucks, since many rows have no registration.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "freight overrun",
+    "aliases": [
+      "freight savings"
+    ],
+    "definition": "Actual freight cost against what was quoted.",
+    "mapping": "trucking_consignments.actual_freight - quoted_freight (negative is a saving); packing: logistics_packages.actual_packing_cost against quoted_packing_cost. Export shipping cost is the sum of the named cost columns on logistics_consignments (see schema); no total is stored.",
+    "rule": "",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "landed cost",
+    "aliases": [
+      "ELC",
+      "ALC",
+      "estimated landing cost",
+      "actual landing cost"
+    ],
+    "definition": "Business: ELC is the estimated and ALC the actual landing cost of an imported item. Both are typed in per import line, never calculated.",
+    "mapping": "consignment_items.elc, alc, variance_absolute and variance_percentage (variance is ALC minus ELC).",
+    "rule": "",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "ETA slippage",
+    "aliases": [],
+    "definition": "How far an import's arrival estimate has moved since the first promise.",
+    "mapping": "consignments.eta against the earliest eta_revision_history.previous_eta for that consignment; every ETA change is a row there.",
+    "rule": "",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "demurrage",
+    "aliases": [
+      "detention risk"
+    ],
+    "definition": "A container held past its free days at port, which triggers charges.",
+    "mapping": "consignments.free_days_allowed, gate_out_date, demurrage_or_detention_paid, container_detention.",
+    "rule": "At risk when gate_out_date is NULL and the free days are nearly used.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "payment terms",
+    "aliases": [
+      "LC",
+      "letter of credit",
+      "ADV",
+      "advance",
+      "CAD",
+      "cash against documents",
+      "payment instrument"
+    ],
+    "definition": "Business: the payment terms agreed between imports and the supplier - LC (letter of credit), ADV (advance) or CAD (cash against documents). An LC is retired at final settlement; partial payments are normal.",
+    "mapping": "consignment_batch_groups.payment_instrument (stored as 'LC', 'Adv', 'CAD') and instrument_number, via consignments.batch_group_id. payments (value, status, retirement_date, bank_charges) is a child table: sum it per consignment.",
+    "rule": "",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "supplier",
+    "aliases": [
+      "vendor"
+    ],
+    "definition": "Anyone we buy from. Local purchases record a free-text supplier name; imports point at the suppliers master. The two share no key.",
+    "mapping": "Local: purchases_data.supplier, leaving out 'Import (HQ1)' (the import purchase channel, not a supplier). Imports: suppliers.name via consignment_batch_groups.supplier_id. To combine, match names on lower(trim(...)) and expect near-duplicates.",
+    "rule": "'Suppliers we buy from' means both sides; narrow to one when the user names local purchases or imports, and say which scope was used.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "soft delete",
+    "aliases": [
+      "deleted records"
+    ],
+    "definition": "Nothing is physically deleted in the ERP tables; deleting only sets a flag.",
+    "mapping": "is_deleted on the imports, logistics and trucking tables; the stores tables have none.",
+    "rule": "Always add is_deleted = false on those tables; on a stores table the filter is an error.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "draft vs submitted records",
+    "aliases": [
+      "record state"
+    ],
+    "definition": "ERP records carry a state. Submitted means a user marked the record finished: logistics and trucking check the required fields first, imports checks nothing. A draft may be missing fields.",
+    "mapping": "record_state on consignments, logistics_consignments and trucking_consignments.",
+    "rule": "Do not filter on record_state unless the user asks about incomplete records; loaded data is all draft.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "spelling variants",
+    "aliases": [
+      "free-text spellings"
+    ],
+    "definition": "Hand-typed columns hold the same value under several spellings; filtering on one exact spelling silently drops the rest.",
+    "mapping": "Known variants: the order group's origin, logistics clearing_agent and current_status, logistics_packages.status, trucking_vehicles.vehicle_type, items.default_unit_of_measurement. payment_instrument and mode_of_shipment are normalised; match those by equality.",
+    "rule": "Match a free-text column on a distinctive stem with ILIKE, or list every variant when the exact set matters.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "unit of measure",
+    "aliases": [
+      "uom",
+      "mixed units"
+    ],
+    "definition": "Quantities are recorded in the unit the paperwork used; one column mixes weights and counts, so adding across units means nothing.",
+    "mapping": "items.default_unit_of_measurement AS uom; consignment_order_items.unit_of_measurement AS uom (via consignment_items.order_item_id).",
+    "rule": "Group by unit or restrict to one, and always return uom beside a quantity.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "date coverage",
+    "aliases": [
+      "how far back the data goes"
+    ],
+    "definition": "The tables do not cover the same period: a question spanning years can get a full answer from one table and a few months from another.",
+    "mapping": "Find each table's range with MIN and MAX of its date column. stock has no date (a snapshot).",
+    "rule": "Say the period the data covers whenever it is narrower than the one asked about, including when comparing two tables.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "unclassified rows",
+    "aliases": [
+      "NULL categories",
+      "blank category"
+    ],
+    "definition": "Several classification columns are blank on many rows. Those are real records never categorised, not records of another category.",
+    "mapping": "Often blank: trucking_consignments.movement_type, consignment_batch_groups.consignment_type, and order_type, department and incoterm on logistics_order_groups.",
+    "rule": "When a breakdown does not add up to the total, say how many are unclassified; never treat NULL as the majority value.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "counting rows versus things",
+    "aliases": [
+      "how many",
+      "count"
+    ],
+    "definition": "Most tables are line-level: COUNT(*) counts lines, which is rarely what a business question means.",
+    "mapping": "stock rows are item-branch pairs; issuance and purchases_data rows are lines; consignment_items and trucking_vehicles are lines under a consignment or job; one logistics_containers row is one container. Per-item stock: v_item_stock_position.",
+    "rule": "Decide what is being counted before COUNT(*); DISTINCT drops NULLs, so use it only for 'different' or 'unique' things on a populated column.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "not recorded in IRS",
+    "aliases": [
+      "when the honest answer is 'I cannot tell'"
+    ],
+    "definition": "Things the database does not hold: invoice, packing list, bill of lading and GD status for exports; safety stock days and reorder points from the old planning table; production output, scrap generated as waste, machine downtime, quality rejects; selling prices and customer invoicing; stock history.",
+    "mapping": "Not recorded in IRS.",
+    "rule": "Say plainly it is not recorded and name the nearest thing that is; never refuse for something present, such as a material found by item name.",
+    "status": "approved",
+    "source": "existing"
+  },
+  {
+    "term": "GIN",
+    "aliases": [
+      "goods inspection note"
+    ],
+    "definition": "Business: goods inspection note.",
+    "mapping": "Not recorded in IRS.",
+    "rule": "Say that inspection notes are not recorded rather than read GIN from another column.",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "MO",
+    "aliases": [
+      "MO number",
+      "IDM",
+      "inter-departmental memo",
+      "job number"
+    ],
+    "definition": "Business: an order (MO number; for exports, the export order number). Each MO has an IDM (inter-departmental memo); an IDM has several job numbers; each job number is one component of the order and can hold several small SKUs.",
+    "mapping": "Exports: mo_no on logistics_order_groups; job_no on logistics_jobs (order_group_id); a job's items in logistics_job_items. Import lines: consignment_order_items.mo_number and job_number. Issuance: issuance.job_number. The IDM is recorded only as trucking_consignments.reference_no.",
+    "rule": "",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "requisition reference number",
+    "aliases": [
+      "S number",
+      "E number",
+      "requisition number"
+    ],
+    "definition": "Business: each requisition's reference number. S prefix = store item, E prefix = engineering item (e.g. S310031, E123456).",
+    "mapping": "store_requisition.ref_no (purchases_data.ref_no carries the same number, with no key). Read the type from the first character in SQL, e.g. ref_no LIKE 'S%'.",
+    "rule": "Never guess the type; read it from the prefix.",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "EFS",
+    "aliases": [
+      "Export Facilitation Scheme"
+    ],
+    "definition": "Business: imports brought in under the government's Export Facilitation Scheme, because they are machined here and exported.",
+    "mapping": "consignment_batch_groups.consignment_type = 'EFS' (the other value is 'Regular import'), via consignments.batch_group_id.",
+    "rule": "",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "central store",
+    "aliases": [
+      "shifting plan",
+      "shifting"
+    ],
+    "definition": "Business: the central store is a virtual store at BF that moves material to the factories under a shifting plan.",
+    "mapping": "store_requisition.status 'ShiftingPlan' or 'PartialShiftingPlan' shows a requisition is in a shifting plan. The shifting date is not recorded in IRS.",
+    "rule": "Never give a shifting date; say it is not recorded in IRS.",
+    "status": "approved",
+    "source": "business 2026-11-20"
+  },
+  {
+    "term": "hardner",
+    "aliases": [
+      "hardener"
+    ],
+    "definition": "Hardner and hardener are two spellings of the same material.",
+    "mapping": "No column or view of its own: match item names with both spellings, e.g. items.name ILIKE '%hardner%' OR items.name ILIKE '%hardener%'.",
+    "rule": "",
+    "status": "draft",
+    "source": "existing"
+  },
+  {
+    "term": "purchase order number",
+    "aliases": [
+      "PO number",
+      "po_number"
+    ],
+    "definition": "A purchase order number on purchase records is optional and not unique: several rows may share one, and NULL is valid.",
+    "mapping": "purchases_data.po_number. Use purchases_data.id for rows; group non-NULL po_number values for orders and keep NULL as its own group. Leave out rows whose supplier is 'Import (HQ1)', the import purchase channel.",
+    "rule": "Never treat po_number as a unique key or drop the NULL rows.",
+    "status": "approved",
+    "source": "existing"
+  }
+]

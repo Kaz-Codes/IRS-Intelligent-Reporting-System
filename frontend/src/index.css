@@ -1,0 +1,249 @@
+@import "tailwindcss";
+
+/* Dark mode toggled via a `.dark` class on <html> (see ThemeContext), not
+   only prefers-color-scheme, so the user's toggle wins over OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Warm accents for status and focus indicators. */
+  --navy: #1A1614;
+  --navy-deep: #0A0806;
+  --gold-soft: #FDF4D3;
+  --brand-soft: #FBF0D9;
+  --ink: #1A1614;
+  --muted: #6B6156;
+  --line: #E6DFD2;
+  --surface: #FFFFFF;
+  --canvas: #FAF8F5;
+  --canvas-alt: #F3EFE8;
+  --sidebar-bg: #FFFFFF;
+  --risk: #B42318;
+  --risk-bg: #FBEBE9;
+  --watch: #C2410C;
+  --watch-bg: #FDF2E3;
+  --healthy: #17694A;
+  --healthy-bg: #E7F5EF;
+  --info: #1F5F8B;
+  --info-bg: #E9F1F7;
+
+  /* THE TARGET CHIP'S FILL (KPIs -> Logistics, Transport tab). A two-stop
+     gold wash, sitting in the BRAND family rather than the status one, so
+     the chip reads as furniture rather than as a second verdict beside the
+     health band it sits on. It is close to `--watch-bg`, which is the one
+     risk here: amber already means "close, not there" on these cards. The
+     chip is told apart by its dotted border and its label, not by hue.
+     `--violet` is NOT a purple despite its name: that token is a slate
+     (#3B4654) used as a neutral. */
+  --gold-bg: #FEF8E3;
+  --gold-bg-deep: #FAE6A8;
+
+  --brand: #A16207;
+  --brand-deep: #7C4A05;
+  --brand-light: #E0A50B;
+  --violet: #3B4654;
+  --gold: #F8D807;
+
+  /* Text sitting directly on a solid --brand fill (selected tab, wizard step,
+     primary button). Not a fixed color: --brand itself flips from a dark
+     gold-brown here to a bright yellow in dark mode (see the .dark block
+     below), so the text that stays readable on it has to flip too. */
+  --on-brand: #FFFFFF;
+
+  /* STORES SECTION BANDS — Foundries (warm) against Machine Shops (cool).
+     The Stores page repeats the same four rows for every factory, so the
+     bands are what stop a reader losing their place in ~4,000px of near
+     identical cards. Chosen to sit with the brand ramp rather than beside
+     it: the foundry accent is the same burnt-copper family as --watch
+     (#C2410C), one step deeper and desaturated so it reads as a surface
+     rather than as a warning; the machine-shop accent is the slate already
+     in the palette as --violet (#3B4654), darkened for contrast on the band.
+     Neither is a status colour and neither appears on a chart series —
+     green/amber/red keep meaning exactly what they mean everywhere else. */
+  --section-foundry-accent: #9A4B16;
+  --section-foundry-tint: rgba(154, 75, 22, 0.07);
+  --section-machine-accent: #37506B;
+  --section-machine-tint: rgba(55, 80, 107, 0.07);
+
+  /* THE "BEING IMPORTED" CHIP. It was brand-soft gold, which sat a shade away
+     from the amber at-reorder pill beside it — two chips on one row that a
+     reader had to compare letter by letter to tell apart. Slate instead, from
+     the same family as the Machine Shops accent above, so it reads as "not a
+     warning" against two chips that are. Deeper than the band tint because a
+     chip carries text and has to clear contrast on it: 7.1:1 on this ground. */
+  --chip-import-bg: #E8EDF3;
+  --chip-import-text: #2C4259;
+}
+
+.dark {
+  --navy: #F2EDE4;
+  --navy-deep: #0A0806;
+  --gold-soft: #4A3708;
+  --brand-soft: #2E2208;
+  --ink: #F2EDE4;
+  --muted: #A79A88;
+  --line: #332C21;
+  --surface: #17140F;
+  --canvas: #0A0908;
+  --canvas-alt: #211C15;
+  --sidebar-bg: #100E0A;
+  --risk: #F58F82;
+  --risk-bg: #2A1A18;
+  --watch: #F0A868;
+  --watch-bg: #2A2015;
+  --healthy: #4FD394;
+  --healthy-bg: #14281F;
+  --info: #7FC0EA;
+  --info-bg: #10222F;
+
+  /* Darkened for dark surfaces, like every other pair here: the light-mode
+     wash would be a glare on near-black. */
+  --gold-bg: #2E2714;
+  --gold-bg-deep: #413518;
+
+  /* On dark surfaces the literal logo gold finally clears contrast
+     (12.2:1 on --canvas), so --brand can be the real brand hue here. */
+  --brand: #F5C518;
+  --brand-deep: #E0A50B;
+  --brand-light: #FBD75B;
+  --violet: #8FA0B4;
+  --gold: #F8D807;
+
+  /* --brand is now a bright yellow, not the dark gold-brown from :root, so
+     white text on it fails contrast — black is what reads here instead. */
+  --on-brand: #0A0806;
+
+  /* The same two hues lifted for a dark ground: the light-mode accents sit
+     at 2.3:1 and 1.9:1 on --canvas there and would be unreadable as a title.
+     Tints go up to 12% because a 7% wash over near-black is invisible. */
+  --section-foundry-accent: #E8955A;
+  --section-foundry-tint: rgba(232, 149, 90, 0.12);
+  --section-machine-accent: #8FA8C6;
+  --section-machine-tint: rgba(143, 168, 198, 0.12);
+
+  /* Lifted for a dark ground, like the two band accents above it: the light
+     pair is 1.5:1 here and would be unreadable. 8.4:1 on this ground. */
+  --chip-import-bg: #1E2A38;
+  --chip-import-text: #A8C2DE;
+}
+
+@theme inline {
+  --color-navy: var(--navy);
+  --color-navy-deep: var(--navy-deep);
+  --color-gold-soft: var(--gold-soft);
+  --color-brand-soft: var(--brand-soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
+  --color-canvas-alt: var(--canvas-alt);
+  --color-sidebar: var(--sidebar-bg);
+  --color-risk: var(--risk);
+  --color-risk-bg: var(--risk-bg);
+  --color-watch: var(--watch);
+  --color-watch-bg: var(--watch-bg);
+  --color-healthy: var(--healthy);
+  --color-healthy-bg: var(--healthy-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-gold-bg: var(--gold-bg);
+  --color-gold-bg-deep: var(--gold-bg-deep);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-light: var(--brand-light);
+  --color-on-brand: var(--on-brand);
+  --color-violet: var(--violet);
+  --color-gold: var(--gold);
+  --color-section-foundry: var(--section-foundry-accent);
+  --color-section-foundry-tint: var(--section-foundry-tint);
+  --color-section-machine: var(--section-machine-accent);
+  --color-section-machine-tint: var(--section-machine-tint);
+  --color-chip-import-bg: var(--chip-import-bg);
+  --color-chip-import-text: var(--chip-import-text);
+
+  /* One family across display and body so the app renders identically on
+     Windows, macOS and Linux — the old 'Segoe UI' body stack did not. */
+  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink;
+    font-family: var(--font-sans);
+  }
+}
+
+/* Faint grid texture — the login page's split hero panel. Line color
+   pulls from --line so it's already tuned for both light/dark contrast. */
+.bg-grid-texture {
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+
+/* Same grid, fixed white lines — for use on top of a colored/gradient
+   surface (e.g. HeroStat) where the theme-aware --line variable would be
+   invisible or the wrong contrast. */
+.bg-grid-texture-on-brand {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at top right, black, transparent 70%);
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Swapped-content transitions — applied with a `key` prop so React remounts
+   the node and replays the animation (tab switches, filtered chart data,
+   sub-page swaps). Kept short/subtle: this should read as "responsive," not
+   as a slideshow. */
+.animate-fade-in-up { animation: fade-in-up 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+.animate-fade-in { animation: fade-in 180ms ease-out; }
+.animate-scale-in { animation: scale-in 150ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* ---------------------------------------------------------------------------
+   Thematic background motion (ThemedBackground / login) — soft moving
+   aurora blobs behind a single static per-module watermark icon.
+   Deliberately slow and low-opacity: ambient texture, never something that
+   pulls focus from the content on top. All CSS-only (Recharts JS animation
+   is unreliable here; CSS keyframes are the safe path).
+--------------------------------------------------------------------------- */
+@keyframes aurora {
+  0%   { transform: translate(0, 0) scale(1); }
+  33%  { transform: translate(6%, -4%) scale(1.12); }
+  66%  { transform: translate(-5%, 5%) scale(0.94); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes route-dash {
+  to { stroke-dashoffset: -32; }
+}
+@keyframes float-bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-10px); }
+}
+
+.animate-aurora { animation: aurora var(--aurora-dur, 24s) ease-in-out infinite; }
+.animate-route-dash { animation: route-dash 1.4s linear infinite; }
+.animate-float-bob { animation: float-bob 4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up, .animate-fade-in, .animate-scale-in,
+  .animate-aurora, .animate-route-dash, .animate-float-bob {
+    animation: none;
+  }
+}
